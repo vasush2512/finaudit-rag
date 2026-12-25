@@ -1,5 +1,7 @@
 # FinAudit RAG — Financial & Regulatory Compliance Document Intelligence
 
+**Live Docker Demo:** http://152.67.0.8 · **OpenAPI Swagger:** http://152.67.0.8/docs · **GitHub:** https://github.com/vasush2512/finaudit-rag
+
 A production-grade **Hybrid RAG (Retrieval-Augmented Generation)** engine built with **FastAPI, LangChain Core, ChromaDB, BM25, SQLite (WAL) Audit Telemetry, and Docker** for high-stakes Indian financial and regulatory compliance workflows (RBI Digital Lending, RBI KYC/AML & PMLA, GST ITC & E-Invoicing, Payment Aggregator & UPI TAT, and Corporate Internal Financial Controls).
 
 ---
