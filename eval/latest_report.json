@@ -1,0 +1,268 @@
+{
+  "generated_at": "2026-12-25T20:40:07.592234+00:00",
+  "dataset_size": 36,
+  "documents_indexed": 5,
+  "chunks_indexed": 27,
+  "ablation": {
+    "hybrid": {
+      "mode": "hybrid",
+      "answerable_count": 24,
+      "recall_at_3": 1.0,
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "answer_fact_coverage": 1.0,
+      "avg_faithfulness": 1.0,
+      "false_abstention_rate": 0.0,
+      "unanswerable_abstention_accuracy": 1.0,
+      "prompt_injection_block_rate": 1.0,
+      "latency_p50_ms": 6.14,
+      "latency_p95_ms": 8.35
+    },
+    "dense": {
+      "mode": "dense",
+      "answerable_count": 24,
+      "recall_at_3": 0.9583,
+      "recall_at_5": 1.0,
+      "mrr": 0.9479,
+      "answer_fact_coverage": 0.9722,
+      "avg_faithfulness": 1.0,
+      "false_abstention_rate": 0.0,
+      "unanswerable_abstention_accuracy": 1.0,
+      "prompt_injection_block_rate": 1.0,
+      "latency_p50_ms": 5.56,
+      "latency_p95_ms": 7.41
+    },
+    "bm25": {
+      "mode": "bm25",
+      "answerable_count": 24,
+      "recall_at_3": 1.0,
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "answer_fact_coverage": 0.9861,
+      "avg_faithfulness": 1.0,
+      "false_abstention_rate": 0.0,
+      "unanswerable_abstention_accuracy": 1.0,
+      "prompt_injection_block_rate": 1.0,
+      "latency_p50_ms": 3.86,
+      "latency_p95_ms": 6.18
+    }
+  },
+  "hybrid_cases": [
+    {
+      "id": "Q01",
+      "style": "exact",
+      "matched_rank": 1,
+      "term_coverage": 1.0,
+      "faithfulness": 1.0,
+      "abstained": false,
+      "latency_ms": 7.68
+    },
+    {
+      "id": "Q02",
+      "style": "paraphrase",
+      "matched_rank": 1,
+      "term_coverage": 1.0,
+      "faithfulness": 1.0,
+      "abstained": false,
+      "latency_ms": 6.48
+    },
+    {
+      "id": "Q03",
+      "style": "exact",
+      "matched_rank": 1,
+      "term_coverage": 1.0,
+      "faithfulness": 1.0,
+      "abstained": false,
+      "latency_ms": 4.55
+    },
+    {
+      "id": "Q04",
+      "style": "exact",
+      "matched_rank": 1,
+      "term_coverage": 1.0,
+      "faithfulness": 1.0,
+      "abstained": false,
+      "latency_ms": 7.49
+    },
+    {
+      "id": "Q05",
+      "style": "exact",
+      "matched_rank": 1,
+      "term_coverage": 1.0,
+      "faithfulness": 1.0,
+      "abstained": false,
+      "latency_ms": 5.6
+    },
+    {
+      "id": "Q06",
+      "style": "exact",
+      "matched_rank": 1,
+      "term_coverage": 1.0,
+      "faithfulness": 1.0,
+      "abstained": false,
+      "latency_ms": 6.33
+    },
+    {
+      "id": "Q07",
+      "style": "exact",
+      "matched_rank": 1,
+      "term_coverage": 1.0,
+      "faithfulness": 1.0,
+      "abstained": false,
+      "latency_ms": 6.7
+    },
+    {
+      "id": "Q08",
+      "style": "paraphrase",
+      "matched_rank": 1,
+      "term_coverage": 1.0,
+      "faithfulness": 1.0,
+      "abstained": false,
+      "latency_ms": 5.34
+    },
+    {
+      "id": "Q09",
+      "style": "exact",
+      "matched_rank": 1,
+      "term_coverage": 1.0,
+      "faithfulness": 1.0,
+      "abstained": false,
+      "latency_ms": 6.74
+    },
+    {
+      "id": "Q10",
+      "style": "exact",
+      "matched_rank": 1,
+      "term_coverage": 1.0,
+      "faithfulness": 1.0,
+      "abstained": false,
+      "latency_ms": 6.46
+    },
+    {
+      "id": "Q11",
+      "style": "exact",
+      "matched_rank": 1,
+      "term_coverage": 1.0,
+      "faithfulness": 1.0,
+      "abstained": false,
+      "latency_ms": 8.55
+    },
+    {
+      "id": "Q12",
+      "style": "exact",
+      "matched_rank": 1,
+      "term_coverage": 1.0,
+      "faithfulness": 1.0,
+      "abstained": false,
+      "latency_ms": 5.8
+    },
+    {
+      "id": "Q13",
+      "style": "paraphrase",
+      "matched_rank": 1,
+      "term_coverage": 1.0,
+      "faithfulness": 1.0,
+      "abstained": false,
+      "latency_ms": 6.52
+    },
+    {
+      "id": "Q14",
+      "style": "exact",
+      "matched_rank": 1,
+      "term_coverage": 1.0,
+      "faithfulness": 1.0,
+      "abstained": false,
+      "latency_ms": 6.14
+    },
+    {
+      "id": "Q15",
+      "style": "paraphrase",
+      "matched_rank": 1,
+      "term_coverage": 1.0,
+      "faithfulness": 1.0,
+      "abstained": false,
+      "latency_ms": 6.52
+    },
+    {
+      "id": "Q16",
+      "style": "exact",
+      "matched_rank": 1,
+      "term_coverage": 1.0,
+      "faithfulness": 1.0,
+      "abstained": false,
+      "latency_ms": 7.14
+    },
+    {
+      "id": "Q17",
+      "style": "exact",
+      "matched_rank": 1,
+      "term_coverage": 1.0,
+      "faithfulness": 1.0,
+      "abstained": false,
+      "latency_ms": 7.71
+    },
+    {
+      "id": "Q18",
+      "style": "paraphrase",
+      "matched_rank": 1,
+      "term_coverage": 1.0,
+      "faithfulness": 1.0,
+      "abstained": false,
+      "latency_ms": 6.21
+    },
+    {
+      "id": "Q19",
+      "style": "paraphrase",
+      "matched_rank": 1,
+      "term_coverage": 1.0,
+      "faithfulness": 1.0,
+      "abstained": false,
+      "latency_ms": 5.31
+    },
+    {
+      "id": "Q20",
+      "style": "paraphrase",
+      "matched_rank": 1,
+      "term_coverage": 1.0,
+      "faithfulness": 1.0,
+      "abstained": false,
+      "latency_ms": 6.47
+    },
+    {
+      "id": "Q21",
+      "style": "paraphrase",
+      "matched_rank": 1,
+      "term_coverage": 1.0,
+      "faithfulness": 1.0,
+      "abstained": false,
+      "latency_ms": 4.53
+    },
+    {
+      "id": "Q22",
+      "style": "paraphrase",
+      "matched_rank": 1,
+      "term_coverage": 1.0,
+      "faithfulness": 1.0,
+      "abstained": false,
+      "latency_ms": 6.24
+    },
+    {
+      "id": "Q23",
+      "style": "paraphrase",
+      "matched_rank": 1,
+      "term_coverage": 1.0,
+      "faithfulness": 1.0,
+      "abstained": false,
+      "latency_ms": 7.04
+    },
+    {
+      "id": "Q24",
+      "style": "exact",
+      "matched_rank": 1,
+      "term_coverage": 1.0,
+      "faithfulness": 1.0,
+      "abstained": false,
+      "latency_ms": 8.35
+    }
+  ]
+}

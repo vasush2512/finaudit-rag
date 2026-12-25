@@ -1,0 +1,18 @@
+services:
+  finaudit-rag:
+    build: .
+    container_name: finaudit-rag
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      - FINAUDIT_ENVIRONMENT=production
+      - FINAUDIT_LLM_PROVIDER=${FINAUDIT_LLM_PROVIDER:-auto}
+      - FINAUDIT_GEMINI_API_KEY=${FINAUDIT_GEMINI_API_KEY:-}
+      - FINAUDIT_GROQ_API_KEY=${FINAUDIT_GROQ_API_KEY:-}
+      - FINAUDIT_RATE_LIMIT_RPM=60
+    volumes:
+      - finaudit_data:/app/runtime_data
+
+volumes:
+  finaudit_data:
