@@ -2,6 +2,7 @@
 import asyncio
 import json
 import logging
+import threading
 import time
 import uuid
 from pathlib import Path
@@ -35,6 +36,7 @@ class FinAuditPipeline:
 
     def __init__(self, settings: Settings | None = None) -> None:
         self.settings = settings or Settings()
+        self._write_lock = threading.Lock()
         self.store = AuditStore(self.settings.sqlite_path)
         self.retriever = HybridRetriever(self.settings)
         self.generator = GroundedGenerator(self.settings)
@@ -73,38 +75,38 @@ class FinAuditPipeline:
             raise ValueError(f"Unsupported file type '{ext}'. Allowed: {', '.join(sorted(ALLOWED_EXTENSIONS))}")
 
         sha = compute_sha256(content)
-        existing = self.store.get_by_sha256(sha)
-        if existing is not None:
-            return IngestResponse(
-                document=existing,
-                deduplicated=True,
-                message=f"Document '{existing.filename}' already indexed (SHA-256 deduplicated).",
-            )
+        with self._write_lock:
+            existing = self.store.get_by_sha256(sha)
+            if existing is not None:
+                return IngestResponse(
+                    document=existing,
+                    deduplicated=True,
+                    message=f"Document '{existing.filename}' already indexed (SHA-256 deduplicated).",
+                )
 
-        parsed = parse_and_chunk(
-            filename=filename,
-            content=content,
-            chunk_size=self.settings.chunk_size,
-            chunk_overlap=self.settings.chunk_overlap,
-            category=category,
-            jurisdiction=jurisdiction,
-        )
-        self.retriever.add_chunks(parsed.chunks)
-        try:
-            doc_info = self.store.upsert_document(
-                doc_id=parsed.doc_id,
-                filename=parsed.filename,
-                title=parsed.title,
-                category=parsed.category,
-                jurisdiction=parsed.jurisdiction,
-                sha256=parsed.sha256,
-                chunk_count=len(parsed.chunks),
-                page_count=parsed.page_count,
+            parsed = parse_and_chunk(
+                filename=filename,
+                content=content,
+                chunk_size=self.settings.chunk_size,
+                chunk_overlap=self.settings.chunk_overlap,
+                category=category,
+                jurisdiction=jurisdiction,
             )
-        except Exception:
-            # Atomic rollback: never leave orphaned chunks in ChromaDB if SQLite write fails
-            self.retriever.delete_by_doc_id(parsed.doc_id)
-            raise
+            self.retriever.add_chunks(parsed.chunks)
+            try:
+                doc_info = self.store.upsert_document(
+                    doc_id=parsed.doc_id,
+                    filename=parsed.filename,
+                    title=parsed.title,
+                    category=parsed.category,
+                    jurisdiction=parsed.jurisdiction,
+                    sha256=parsed.sha256,
+                    chunk_count=len(parsed.chunks),
+                    page_count=parsed.page_count,
+                )
+            except Exception:
+                self.retriever.delete_by_doc_id(parsed.doc_id)
+                raise
 
         return IngestResponse(
             document=doc_info,
@@ -116,11 +118,11 @@ class FinAuditPipeline:
         return self.store.list_documents()
 
     def delete_document(self, doc_id: str) -> bool:
-        if self.store.get_document(doc_id) is None:
-            return False
-        # Delete from retrieval index first so deleted documents are never returned in search
-        self.retriever.delete_by_doc_id(doc_id)
-        return self.store.delete_document(doc_id)
+        with self._write_lock:
+            if self.store.get_document(doc_id) is None:
+                return False
+            self.retriever.delete_by_doc_id(doc_id)
+            return self.store.delete_document(doc_id)
 
     def health(self) -> HealthResponse:
         docs = self.store.list_documents()
@@ -136,6 +138,21 @@ class FinAuditPipeline:
     def metrics(self) -> AuditMetricsResponse:
         return self.store.get_metrics()
 
+    async def _log_and_return(self, resp: QueryResponse) -> QueryResponse:
+        await asyncio.to_thread(
+            self.store.log_query,
+            resp.request_id,
+            resp.question,
+            resp.retrieval_mode,
+            resp.provider_used,
+            resp.grounded,
+            resp.abstained,
+            resp.faithfulness_score,
+            resp.confidence_score,
+            resp.latency_ms,
+        )
+        return resp
+
     async def query(self, req: QueryRequest, request_id: str | None = None) -> QueryResponse:
         t0 = time.perf_counter()
         rid = request_id or f"req_{uuid.uuid4().hex[:10]}"
@@ -144,30 +161,26 @@ class FinAuditPipeline:
         injection_reason = detect_prompt_injection(req.question)
         if injection_reason is not None:
             latency_ms = round((time.perf_counter() - t0) * 1000, 2)
-            resp = QueryResponse(
-                request_id=rid,
-                question=req.question,
-                answer=(
-                    "Request blocked by FinAudit compliance safety guardrail: prompt-injection or "
-                    "instruction-override attempt detected. Ask a direct financial or regulatory question."
-                ),
-                grounded=False,
-                abstained=True,
-                abstention_reason=injection_reason,
-                faithfulness_score=1.0,
-                confidence_score=0.0,
-                provider_used="guardrail-block",
-                retrieval_mode=req.retrieval_mode,
-                latency_ms=latency_ms,
-                citations=[],
-                risk_flags=[],
+            return await self._log_and_return(
+                QueryResponse(
+                    request_id=rid,
+                    question=req.question,
+                    answer=(
+                        "Request blocked by FinAudit compliance safety guardrail: prompt-injection or "
+                        "instruction-override attempt detected. Ask a direct financial or regulatory question."
+                    ),
+                    grounded=False,
+                    abstained=True,
+                    abstention_reason=injection_reason,
+                    faithfulness_score=1.0,
+                    confidence_score=0.0,
+                    provider_used="guardrail-block",
+                    retrieval_mode=req.retrieval_mode,
+                    latency_ms=latency_ms,
+                    citations=[],
+                    risk_flags=[],
+                )
             )
-            await asyncio.to_thread(
-                self.store.log_query,
-                rid, req.question, req.retrieval_mode, resp.provider_used,
-                resp.grounded, resp.abstained, resp.faithfulness_score, resp.confidence_score, latency_ms,
-            )
-            return resp
 
         # 2. Hybrid Retrieval + Reranking (offloaded from asyncio event loop)
         retrieved = await asyncio.to_thread(
@@ -213,37 +226,32 @@ class FinAuditPipeline:
 
         if abstained:
             latency_ms = round((time.perf_counter() - t0) * 1000, 2)
-            resp = QueryResponse(
-                request_id=rid,
-                question=req.question,
-                answer=(
-                    "I cannot provide a grounded compliance answer because the indexed regulatory "
-                    "documents do not contain sufficient verifiable evidence for this question. "
-                    "Please upload the relevant policy or circular to get a cited answer."
-                ),
-                grounded=False,
-                abstained=True,
-                abstention_reason=abst_reason,
-                faithfulness_score=1.0,
-                confidence_score=confidence,
-                provider_used="abstention-gate",
-                retrieval_mode=req.retrieval_mode,
-                latency_ms=latency_ms,
-                citations=citations[:2],
-                risk_flags=[],
+            return await self._log_and_return(
+                QueryResponse(
+                    request_id=rid,
+                    question=req.question,
+                    answer=(
+                        "I cannot provide a grounded compliance answer because the indexed regulatory "
+                        "documents do not contain sufficient verifiable evidence for this question. "
+                        "Please upload the relevant policy or circular to get a cited answer."
+                    ),
+                    grounded=False,
+                    abstained=True,
+                    abstention_reason=abst_reason,
+                    faithfulness_score=1.0,
+                    confidence_score=confidence,
+                    provider_used="abstention-gate",
+                    retrieval_mode=req.retrieval_mode,
+                    latency_ms=latency_ms,
+                    citations=citations[:2],
+                    risk_flags=[],
+                )
             )
-            await asyncio.to_thread(
-                self.store.log_query,
-                rid, req.question, req.retrieval_mode, resp.provider_used,
-                resp.grounded, resp.abstained, resp.faithfulness_score, resp.confidence_score, latency_ms,
-            )
-            return resp
 
         # 4. Grounded Generation + Citation Verification + Hallucination Fallback
         raw_answer, provider_used = await self.generator.generate(req.question, citations, chunk_texts)
         verified_answer, faithfulness = verify_citations_and_faithfulness(raw_answer, citations, chunk_texts)
 
-        # If an external LLM produces an unfaithful or uncited answer, automatically fall back to grounded synthesis
         if provider_used != "grounded-extractive" and faithfulness < 0.5:
             logger.warning(
                 json.dumps(
@@ -266,24 +274,20 @@ class FinAuditPipeline:
         risk_flags = extract_risk_flags(citations, chunk_texts)
         latency_ms = round((time.perf_counter() - t0) * 1000, 2)
 
-        resp = QueryResponse(
-            request_id=rid,
-            question=req.question,
-            answer=verified_answer,
-            grounded=faithfulness >= 0.5,
-            abstained=False,
-            abstention_reason=None,
-            faithfulness_score=faithfulness,
-            confidence_score=confidence,
-            provider_used=provider_used,
-            retrieval_mode=req.retrieval_mode,
-            latency_ms=latency_ms,
-            citations=citations,
-            risk_flags=risk_flags,
+        return await self._log_and_return(
+            QueryResponse(
+                request_id=rid,
+                question=req.question,
+                answer=verified_answer,
+                grounded=faithfulness >= 0.5,
+                abstained=False,
+                abstention_reason=None,
+                faithfulness_score=faithfulness,
+                confidence_score=confidence,
+                provider_used=provider_used,
+                retrieval_mode=req.retrieval_mode,
+                latency_ms=latency_ms,
+                citations=citations,
+                risk_flags=risk_flags,
+            )
         )
-        await asyncio.to_thread(
-            self.store.log_query,
-            rid, req.question, req.retrieval_mode, resp.provider_used,
-            resp.grounded, resp.abstained, resp.faithfulness_score, resp.confidence_score, latency_ms,
-        )
-        return resp

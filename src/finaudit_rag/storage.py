@@ -169,9 +169,23 @@ class AuditStore:
     def get_metrics(self) -> AuditMetricsResponse:
         with self._session() as conn:
             docs = conn.execute("SELECT category, chunk_count FROM documents").fetchall()
-            qrows = conn.execute(
-                "SELECT abstained, faithfulness_score, latency_ms FROM query_audit_log"
-            ).fetchall()
+            agg = conn.execute(
+                """
+                SELECT
+                    COUNT(*) AS total_q,
+                    COALESCE(AVG(abstained), 0.0) AS abst_rate,
+                    COALESCE(AVG(faithfulness_score), 0.0) AS avg_faith,
+                    COALESCE(AVG(latency_ms), 0.0) AS avg_lat
+                FROM query_audit_log
+                """
+            ).fetchone()
+            # shortcut: p95 over latest 1000 queries keeps RAM O(1); swap for HDR histogram if >10k RPM
+            recent_lats = [
+                r["latency_ms"]
+                for r in conn.execute(
+                    "SELECT latency_ms FROM query_audit_log ORDER BY id DESC LIMIT 1000"
+                ).fetchall()
+            ]
 
         total_docs = len(docs)
         total_chunks = sum(r["chunk_count"] for r in docs)
@@ -179,7 +193,7 @@ class AuditStore:
         for r in docs:
             cats[r["category"]] = cats.get(r["category"], 0) + 1
 
-        total_q = len(qrows)
+        total_q = int(agg["total_q"]) if agg else 0
         if total_q == 0:
             return AuditMetricsResponse(
                 total_documents=total_docs,
@@ -192,19 +206,16 @@ class AuditStore:
                 categories=cats,
             )
 
-        abst_rate = sum(r["abstained"] for r in qrows) / total_q
-        avg_faith = sum(r["faithfulness_score"] for r in qrows) / total_q
-        latencies = sorted(r["latency_ms"] for r in qrows)
-        avg_lat = sum(latencies) / total_q
-        p95_idx = min(total_q - 1, int(0.95 * total_q))
+        recent_lats.sort()
+        p95_idx = min(len(recent_lats) - 1, int(0.95 * len(recent_lats)))
 
         return AuditMetricsResponse(
             total_documents=total_docs,
             total_chunks=total_chunks,
             total_queries=total_q,
-            abstention_rate=round(abst_rate, 4),
-            avg_faithfulness=round(avg_faith, 4),
-            avg_latency_ms=round(avg_lat, 2),
-            p95_latency_ms=round(latencies[p95_idx], 2),
+            abstention_rate=round(float(agg["abst_rate"]), 4),
+            avg_faithfulness=round(float(agg["avg_faith"]), 4),
+            avg_latency_ms=round(float(agg["avg_lat"]), 2),
+            p95_latency_ms=round(float(recent_lats[p95_idx]), 2),
             categories=cats,
         )

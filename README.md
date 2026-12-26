@@ -111,4 +111,4 @@ python -m eval.run_eval
 ## Tech Stack
 - **Backend:** Python 3.11, FastAPI, Pydantic v2, Uvicorn, HTTPX, SQLite (WAL)
 - **AI / RAG:** LangChain Core (`Embeddings`, `Document`, `ChatPromptTemplate`), ChromaDB, BM25 (`rank-bm25`), Reciprocal Rank Fusion (RRF), Gemini / Groq / Grounded Extractive fallback
-- **Quality & DevOps:** Pytest (`66` automated tests), Pytest-Asyncio, Ruff, GitHub Actions CI, Multi-Stage Docker (non-root)
+- **Quality & DevOps:** Pytest (`68` automated tests), Pytest-Asyncio, Ruff, GitHub Actions CI, Multi-Stage Docker (non-root)

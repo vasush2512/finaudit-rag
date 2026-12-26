@@ -33,6 +33,11 @@ logging.basicConfig(level=logging.INFO, format="%(message)s")
 
 UPLOAD_CHUNK_BYTES = 64 * 1024
 REQ_ID_CLEAN_RE = re.compile(r"[^a-zA-Z0-9._-]")
+SECURITY_HEADERS = {
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+}
 
 
 def _sanitize_request_id(raw: str | None) -> str:
@@ -110,7 +115,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
-        pipeline_holder["pipeline"] = FinAuditPipeline(cfg)
+        pipeline_holder["pipeline"] = await asyncio.to_thread(FinAuditPipeline, cfg)
         yield
 
     app = FastAPI(
@@ -149,7 +154,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return JSONResponse(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             content={"detail": "Internal server error", "request_id": req_id},
-            headers={"X-Request-ID": req_id},
+            headers={"X-Request-ID": req_id, **SECURITY_HEADERS},
         )
 
     @app.middleware("http")
@@ -164,12 +169,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 return JSONResponse(
                     status_code=status.HTTP_429_TOO_MANY_REQUESTS,
                     content={"detail": "Rate limit exceeded. Please retry shortly.", "request_id": req_id},
-                    headers={
-                        "X-Request-ID": req_id,
-                        "Retry-After": str(retry_after),
-                        "X-Content-Type-Options": "nosniff",
-                        "X-Frame-Options": "DENY",
-                    },
+                    headers={"X-Request-ID": req_id, "Retry-After": str(retry_after), **SECURITY_HEADERS},
                 )
 
         t0 = time.perf_counter()
@@ -177,9 +177,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         elapsed_ms = round((time.perf_counter() - t0) * 1000, 2)
         response.headers["X-Request-ID"] = req_id
         response.headers["X-Process-Time-Ms"] = str(elapsed_ms)
-        response.headers["X-Content-Type-Options"] = "nosniff"
-        response.headers["X-Frame-Options"] = "DENY"
-        response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+        for k, v in SECURITY_HEADERS.items():
+            response.headers[k] = v
         logger.info(
             json.dumps(
                 {

@@ -215,7 +215,7 @@ def parse_and_chunk(
             section_blocks.append((current_section, buf))
 
         for sec_title, sec_lines in section_blocks:
-            block_text = "\n".join(sec_lines).strip()
+            block_text = sanitize_evidence_text("\n".join(sec_lines))
             if not block_text:
                 continue
             for piece in _split_block(block_text, chunk_size, chunk_overlap):

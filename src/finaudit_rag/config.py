@@ -29,7 +29,6 @@ class Settings(BaseSettings):
     # Chunking & retrieval parameters
     chunk_size: int = 650
     chunk_overlap: int = 120
-    default_top_k: int = 5
     dense_candidates: int = 14
     bm25_candidates: int = 14
     rrf_k: int = 60
